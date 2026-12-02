@@ -1,0 +1,31 @@
+# ===== Секреты и реальные данные (НИКОГДА не коммитить) =====
+.env
+.env.*
+!.env.example
+docker-compose.override.yml
+# Реальный конфиг Caddy с доменом VPS (в репозитории только *.example)
+deploy/Caddyfile
+# Приватные окружения HTTP-клиента GoLand: пароли, токены, реальный хост
+http-client.private.env.json
+# Экспорты Postman/Insomnia часто содержат токены и адреса
+*.postman_environment.json
+*.postman_collection.json
+insomnia*.json
+insomnia*.yaml
+# Дампы БД и локальные тестовые данные
+*.dump
+*.sql.gz
+/testdata-local/
+
+# ===== IDE =====
+# Целиком: в workspace.xml и run-конфигурациях бывают пути и env-переменные с паролями.
+.idea/
+*.iml
+.vscode/
+
+# ===== Сборка =====
+/agent-bridge
+/bin/
+*.exe
+*.test
+coverage.out

@@ -1,0 +1,15 @@
+# В build context попадает только то, что нужно для сборки.
+# Особенно важно: .env с секретами не должен оказаться в слоях образа.
+.env
+.env.*
+.git
+.idea
+.vscode
+*.iml
+*.exe
+*.md
+deploy/
+api-tests/
+docker-compose*.yml
+Dockerfile
+.dockerignore

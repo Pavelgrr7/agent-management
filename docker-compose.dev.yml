@@ -1,0 +1,33 @@
+# Локальная разработка на Windows/macOS, где на хосте нет tmux.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# tmux-сервер в этом режиме запускается ВНУТРИ контейнера, для проверки:
+#   docker compose exec app tmux new-session -d -s demo
+#   docker compose exec app tmux send-keys -t demo "ls -la /workspace" Enter
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432" # чтобы можно было запускать `go run ./cmd/server` с хоста
+
+  app:
+    # tini как PID 1: подбирает завершившиеся процессы tmux-сервера,
+    # запущенного через `docker compose exec`.
+    init: true
+    # !override заменяет список томов целиком: сокет хоста не монтируется.
+    volumes: !override
+      - type: bind
+        source: ${WORKSPACE_DIR:?set WORKSPACE_DIR in .env}
+        target: /workspace
+        read_only: true
+    environment:
+      LOG_FORMAT: text
+      # Оболочка для tmux-сессий внутри контейнера. Без этого tmux возьмёт
+      # оболочку пользователя claude-agent (/sbin/nologin), и сессия сразу закроется.
+      SHELL: /bin/sh
+      # На томах Docker Desktop под Windows владельцем файлов видится root,
+      # и git отказывается работать (dubious ownership). Только для dev!
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: "*"

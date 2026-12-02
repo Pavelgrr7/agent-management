@@ -1,0 +1,17 @@
+# Пример конфига Caddy для VPS. Скопируйте в deploy/Caddyfile (он в .gitignore)
+# или в /etc/caddy/Caddyfile и подставьте СВОЙ домен вместо agent.example.com.
+#
+# Caddy сам получает и продлевает сертификат Let's Encrypt и перенаправляет
+# http:// на https://. Сервис слушает только 127.0.0.1:8080, поэтому
+# снаружи до него можно добраться только через этот прокси.
+
+agent.example.com {
+	encode zstd gzip # JSON экрана хорошо сжимается: экономит мобильный трафик
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:8080
+}

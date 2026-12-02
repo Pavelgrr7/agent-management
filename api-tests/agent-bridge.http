@@ -1,0 +1,154 @@
+# Ручная проверка API в HTTP-клиенте GoLand (зелёная стрелка у запроса).
+#
+# Пароль и реальный хост VPS — ТОЛЬКО в api-tests/http-client.private.env.json
+# (он в .gitignore). GoLand сам объединит его с http-client.env.json:
+#
+#   {
+#     "local": { "password": "<ADMIN_PASSWORD>" },
+#     "vps":   { "host": "https://<ваш-домен>", "username": "admin",
+#                "session": "claude", "password": "<пароль>" }
+#   }
+
+### 1. Health (публичный) -> 200
+GET {{host}}/api/health
+
+### 2. Логин -> 200, токен сохраняется в {{token}}
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{"username": "{{username}}", "password": "{{password}}"}
+
+> {%
+    client.global.set("token", response.body.token);
+%}
+
+### 3. Неверный пароль -> 401 invalid_credentials
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{"username": "{{username}}", "password": "definitely-wrong"}
+
+### 4. Невалидный JSON -> 400 invalid_json
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{"username": "admin",
+
+### 5. Без токена -> 401 unauthorized
+GET {{host}}/api/sessions
+
+### 6. Список сессий -> 200
+GET {{host}}/api/sessions
+Authorization: Bearer {{token}}
+
+### 7. Экран сессии -> 200 (ANSI-цвета в content)
+GET {{host}}/api/sessions/{{session}}/screen?lines=50
+Authorization: Bearer {{token}}
+
+### 8. Недопустимое имя сессии -> 400
+GET {{host}}/api/sessions/bad;name/screen
+Authorization: Bearer {{token}}
+
+### 9. Несуществующая сессия -> 404
+GET {{host}}/api/sessions/no-such-session/screen
+Authorization: Bearer {{token}}
+
+### 10. Отправить промпт -> 200 (+ запись SEND_PROMPT в аудите)
+POST {{host}}/api/sessions/{{session}}/send
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"text": "echo привет из agent-bridge"}
+
+### 11. Спецклавиша из белого списка -> 200
+POST {{host}}/api/sessions/{{session}}/keys
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"key": "C-c"}
+
+### 12. Клавиша не из белого списка -> 400
+POST {{host}}/api/sessions/{{session}}/keys
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"key": "C-d"}
+
+### 13. Файлы в корне рабочей папки -> 200
+GET {{host}}/api/files
+Authorization: Bearer {{token}}
+
+### 14. git status папки -> 200 (или 400 not_git_repository)
+GET {{host}}/api/files/changes?dir=
+Authorization: Bearer {{token}}
+
+### 15. Path Traversal -> 403
+GET {{host}}/api/files/download?path=../../etc/passwd
+Authorization: Bearer {{token}}
+
+### 16. Несуществующий файл -> 404
+GET {{host}}/api/files/download?path=no/such/file.txt
+Authorization: Bearer {{token}}
+
+### 17. Одноразовая ссылка на скачивание -> 200, url сохраняется в {{download_url}}
+# Подставьте путь к существующему файлу.
+POST {{host}}/api/files/download-link
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"path": "README.md"}
+
+> {%
+    client.global.set("download_url", response.body.url);
+%}
+
+### 18. Скачивание по ссылке БЕЗ токена -> 200; повторный запуск -> 401 invalid_ticket
+GET {{host}}{{download_url}}
+
+### 19. Создать шаблон -> 201
+POST {{host}}/api/templates
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"title": "Запусти тесты", "body": "Запусти go test ./... и исправь падающие тесты"}
+
+> {%
+    client.global.set("template_id", response.body.id);
+%}
+
+### 20. Валидация шаблона -> 400 validation_error
+POST {{host}}/api/templates
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"title": "x", "body": ""}
+
+### 21. Список шаблонов -> 200
+GET {{host}}/api/templates
+Authorization: Bearer {{token}}
+
+### 22. Изменить шаблон -> 200
+PUT {{host}}/api/templates/{{template_id}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"title": "Тесты и линтер", "body": "Запусти go test ./... и go vet ./..."}
+
+### 23. Изменить несуществующий -> 404
+PUT {{host}}/api/templates/999999
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{"title": "Нет такого", "body": "..."}
+
+### 24. Некорректный id -> 400
+DELETE {{host}}/api/templates/abc
+Authorization: Bearer {{token}}
+
+### 25. Удалить шаблон -> 204
+DELETE {{host}}/api/templates/{{template_id}}
+Authorization: Bearer {{token}}
+
+### 26. Журнал аудита -> 200
+GET {{host}}/api/audit?limit=20
+Authorization: Bearer {{token}}

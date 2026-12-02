@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0f1216">
+  <title>agent-bridge</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+  <!-- ansi_up 5.2.1 (UMD-сборка) с CDN. integrity — SHA-384 файла: если CDN
+       отдаст хоть что-то другое, браузер его не выполнит. -->
+  <script src="https://cdn.jsdelivr.net/npm/ansi_up@5.2.1/ansi_up.js"
+          integrity="sha384-r76UQlxE9oAnC9M2vYHxStMzqlElXVTBCXK1jp0QsU1m1bJkEFNDSFlnW/aPrnuH"
+          crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+
+<section id="login-view" class="view login" hidden>
+  <form id="login-form" class="card" autocomplete="on">
+    <h1>agent-bridge</h1>
+    <label>Логин
+      <input name="username" autocomplete="username" autocapitalize="off" required maxlength="64">
+    </label>
+    <label>Пароль
+      <input name="password" type="password" autocomplete="current-password" required maxlength="72">
+    </label>
+    <button type="submit">Войти</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+</section>
+
+<section id="app-view" class="view app" hidden>
+  <header class="topbar">
+    <nav class="tabs">
+      <button type="button" data-tab="sessions">Сессии</button>
+      <button type="button" data-tab="files">Файлы</button>
+      <button type="button" data-tab="templates">Шаблоны</button>
+      <button type="button" data-tab="audit">Аудит</button>
+    </nav>
+    <button type="button" id="logout" class="ghost" title="Выйти">Выйти</button>
+  </header>
+
+  <!-- Сессии -->
+  <main id="tab-sessions" class="tab">
+    <div id="session-list-pane">
+      <div class="row">
+        <h2>tmux-сессии</h2>
+        <button type="button" id="refresh-sessions" class="ghost" title="Обновить">↻</button>
+      </div>
+      <ul id="session-list" class="list"></ul>
+    </div>
+
+    <div id="session-pane" class="session" hidden>
+      <div class="row">
+        <button type="button" id="back-to-sessions" class="ghost" title="К списку">←</button>
+        <h2 id="session-title" class="grow"></h2>
+        <label class="toggle"><input type="checkbox" id="wrap-toggle"> перенос</label>
+      </div>
+      <pre id="screen" class="screen"></pre>
+      <div id="keys" class="keys"></div>
+      <div id="template-chips" class="chips"></div>
+      <form id="send-form" class="send">
+        <textarea id="prompt" rows="3" maxlength="10000" placeholder="Сообщение агенту… (Ctrl+Enter — отправить)"></textarea>
+        <button type="submit" id="send-button">Отправить</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Файлы -->
+  <main id="tab-files" class="tab" hidden>
+    <nav id="breadcrumbs" class="crumbs"></nav>
+    <div class="row">
+      <button type="button" id="show-changes">Изменения (git status)</button>
+    </div>
+    <ul id="changes-list" class="list changes" hidden></ul>
+    <ul id="file-list" class="list"></ul>
+  </main>
+
+  <!-- Шаблоны -->
+  <main id="tab-templates" class="tab" hidden>
+    <form id="template-form" class="card">
+      <input type="hidden" name="id">
+      <label>Название
+        <input name="title" required minlength="2" maxlength="100">
+      </label>
+      <label>Текст промпта
+        <textarea name="body" rows="4" required maxlength="10000"></textarea>
+      </label>
+      <div class="row">
+        <button type="submit" id="template-submit">Добавить</button>
+        <button type="button" id="template-cancel" class="ghost" hidden>Отмена</button>
+      </div>
+    </form>
+    <ul id="template-list" class="list"></ul>
+  </main>
+
+  <!-- Аудит -->
+  <main id="tab-audit" class="tab" hidden>
+    <div class="row">
+      <h2>Последние действия</h2>
+      <button type="button" id="refresh-audit" class="ghost" title="Обновить">↻</button>
+    </div>
+    <ul id="audit-list" class="list"></ul>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</section>
+
+</body>
+</html>

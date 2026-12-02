@@ -1,0 +1,88 @@
+# Продакшен-конфигурация (VPS). Секреты берутся из файла .env рядом с этим файлом.
+#   cp .env.example .env   # заполнить
+#   docker compose up -d --build
+#
+# Запись ${VAR:?текст} означает, что без этой переменной compose не запустится:
+# так нельзя случайно стартовать с пустым паролем.
+
+name: agent-bridge
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agent_bridge}
+      POSTGRES_USER: ${POSTGRES_USER:-agent_bridge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+    # Порт БД наружу НЕ публикуется: она доступна только контейнеру app.
+
+  app:
+    build: .
+    image: agent-bridge:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-agent_bridge}
+      DB_USER: ${POSTGRES_USER:-agent_bridge}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -base64 48)}
+      JWT_TTL: ${JWT_TTL:-12h}
+      DOWNLOAD_TICKET_TTL: ${DOWNLOAD_TICKET_TTL:-60s}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-} # нужен только при первом запуске
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    ports:
+      # Только на localhost хоста: снаружи сервис доступен лишь через Caddy (HTTPS).
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    volumes:
+      # Рабочая папка с проектами, только чтение.
+      - type: bind
+        source: ${WORKSPACE_DIR:?set WORKSPACE_DIR in .env}
+        target: /workspace
+        read_only: true
+      # Сокет tmux-сервера хоста. create_host_path: false: если папки нет
+      # (tmux ещё не запускали), compose упадёт с понятной ошибкой. Иначе docker
+      # создал бы её от root, и сломался бы сам tmux на хосте.
+      - type: bind
+        source: ${TMUX_SOCKET_DIR:-/tmp/tmux-1000}
+        target: /tmp/tmux-1000
+        bind:
+          create_host_path: false
+    # Жёсткие ограничения контейнера:
+    read_only: true                       # корневая ФС только для чтения
+    tmpfs:
+      - /tmp:mode=1777                     # единственное место для записи (в памяти)
+    cap_drop: [ALL]                        # никаких Linux capabilities
+    security_opt:
+      - no-new-privileges:true             # запрет повышения привилегий (setuid)
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    networks: [backend, frontend]
+
+networks:
+  backend:
+    internal: true # у этой сети нет выхода наружу: БД не видна извне и не ходит в интернет
+  frontend: {}
+
+volumes:
+  pgdata:
